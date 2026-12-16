@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  analyzeRerunPoolData,
   analyzeSpecialPoolData,
   analyzeWeaponPoolData,
   compareSeqId,
@@ -67,5 +68,54 @@ describe("gachaCalc", () => {
     expect(m3.nextTarget).toBe(420);
     expect(m3.boxesEarned).toBe(2);
     expect(m3.weaponsEarned).toBe(2);
+  });
+
+  it("infers UP status for rerun_chr_* pools even when poolInfo is missing", () => {
+    const raw = [
+      {
+        charId: "chr_0013_aglina",
+        charName: "潔爾佩塔",
+        gachaTs: "1795000003000",
+        isFree: false,
+        isNew: true,
+        poolId: "rerun_chr_aglina",
+        poolName: "致每一個飄遊之願",
+        rarity: 6,
+        seqId: "120",
+      },
+      {
+        charId: "chr_0009_azhi",
+        charName: "餘燼",
+        gachaTs: "1795000002000",
+        isFree: false,
+        isNew: true,
+        poolId: "rerun_chr_aglina",
+        poolName: "致每一個飄遊之願",
+        rarity: 6,
+        seqId: "58",
+      },
+      {
+        charId: "chr_0029_pograni",
+        charName: "駿衛",
+        gachaTs: "1795000001000",
+        isFree: false,
+        isNew: true,
+        poolId: "rerun_chr_aglina",
+        poolName: "致每一個飄遊之願",
+        rarity: 6,
+        seqId: "3",
+      },
+    ];
+    const stats = analyzeRerunPoolData(raw, {});
+    expect(stats.length).toBe(1);
+    const stat = stats[0]!;
+    expect(stat.gotUp6).toBe(true);
+    expect(stat.bigPityRemaining).toBe(0);
+    expect(stat.upWinRate).toBeCloseTo(33.33, 1);
+    expect(stat.history6.map((h) => ({ id: h.itemId, hasUpInfo: h.hasUpInfo, isUp: h.isUp }))).toEqual([
+      { id: "chr_0013_aglina", hasUpInfo: true, isUp: true },
+      { id: "chr_0009_azhi", hasUpInfo: true, isUp: false },
+      { id: "chr_0029_pograni", hasUpInfo: true, isUp: false },
+    ]);
   });
 });

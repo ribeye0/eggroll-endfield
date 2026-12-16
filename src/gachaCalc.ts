@@ -217,10 +217,15 @@ export const analyzeSpecialPoolData = (
     if (item.rarity === 6) {
       const up6Ids = current.up6Ids || [];
       const up6Name = poolInfoById[item.poolId]?.up6_name;
-      const hasUpInfo = up6Ids.length > 0 || !!up6Name;
+      const rerunCodename = extractRerunCharCodename(item.poolId || current.poolId);
+      const hasUpInfo = up6Ids.length > 0 || !!up6Name || !!rerunCodename;
       const isUp =
         (up6Ids.length > 0 && up6Ids.includes(item.charId)) ||
-        (!!up6Name && item.charName === up6Name);
+        (!!up6Name && item.charName === up6Name) ||
+        (up6Ids.length === 0 &&
+          !up6Name &&
+          !!rerunCodename &&
+          String(item.charId || "").toLowerCase().endsWith(`_${rerunCodename}`));
       current.count6++;
       current.history6.push({
         name: item.charName,
@@ -248,6 +253,13 @@ export const analyzeSpecialPoolData = (
   if (results.length > 0) results[results.length - 1]!.isCurrentPool = true;
   return results.reverse();
 };
+
+function extractRerunCharCodename(poolId?: string): string | null {
+  const id = String(poolId || "").trim().toLowerCase();
+  if (!id.startsWith("rerun_chr_")) return null;
+  const code = id.slice("rerun_chr_".length).trim();
+  return code || null;
+}
 
 export const analyzeRerunPoolData = (
   rawData: CharRecord[],
@@ -311,10 +323,15 @@ export const analyzeRerunPoolData = (
     if (item.rarity === 6) {
       const up6Ids = current.up6Ids || [];
       const up6Name = poolInfoById[item.poolId]?.up6_name;
-      const hasUpInfo = up6Ids.length > 0 || !!up6Name;
+      const rerunCodename = extractRerunCharCodename(item.poolId || current.poolId);
+      const hasUpInfo = up6Ids.length > 0 || !!up6Name || !!rerunCodename;
       const isUp =
         (up6Ids.length > 0 && up6Ids.includes(item.charId)) ||
-        (!!up6Name && item.charName === up6Name);
+        (!!up6Name && item.charName === up6Name) ||
+        (up6Ids.length === 0 &&
+          !up6Name &&
+          !!rerunCodename &&
+          String(item.charId || "").toLowerCase().endsWith(`_${rerunCodename}`));
       current.count6++;
       current.history6.push({
         name: item.charName,
@@ -416,10 +433,15 @@ export const analyzeJointPoolData = (
     if (item.rarity === 6) {
       const up6Ids = current.up6Ids || [];
       const up6Name = poolInfoById[item.poolId]?.up6_name;
-      const hasUpInfo = up6Ids.length > 0 || !!up6Name;
+      const rerunCodename = extractRerunCharCodename(item.poolId || current.poolId);
+      const hasUpInfo = up6Ids.length > 0 || !!up6Name || !!rerunCodename;
       const isUp =
         (up6Ids.length > 0 && up6Ids.includes(item.charId)) ||
-        (!!up6Name && item.charName === up6Name);
+        (!!up6Name && item.charName === up6Name) ||
+        (up6Ids.length === 0 &&
+          !up6Name &&
+          !!rerunCodename &&
+          String(item.charId || "").toLowerCase().endsWith(`_${rerunCodename}`));
       current.count6++;
       current.history6.push({
         name: item.charName,

@@ -731,6 +731,12 @@ export async function syncAccountGacha(
 
     if (rerunIds.length > 0) {
       onProgress(tr.progSyncWeaponRerun());
+      for (const pid of rerunIds) {
+        if (!nextPoolInfo[pid]?.up6_id) {
+          const info = await fetchPoolContent(provider, serverId, pid, lang);
+          if (info) nextPoolInfo[pid] = info;
+        }
+      }
       const list = await fetchPaginated<WeaponRecord>(
         `https://ef-webview.${provider}.com/api/record/weapon`,
         token,

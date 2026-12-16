@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-11-25T07:17:38.285Z",
+  "updatedAt": "2026-12-16T15:31:59.915Z",
   "poolInfo": {
     "special_1_0_1": {
       "pool_gacha_type": "char",
@@ -106,6 +106,23 @@
       "pool_type": "special",
       "up6_id": "chr_0037_minghe",
       "version_num": "0"
+    },
+    "special_1_7_1": {
+      "pool_gacha_type": "char",
+      "pool_id": "special_1_7_1",
+      "pool_name": "鍛砧、行囊與蜜糖",
+      "pool_type": "special",
+      "up6_id": "chr_0040_sweetpie",
+      "up6_name": "小刻",
+      "version_num": "0"
+    },
+    "rerun_chr_aglina": {
+      "pool_gacha_type": "char",
+      "pool_id": "rerun_chr_aglina",
+      "pool_name": "致每一個飄遊之願",
+      "pool_type": "rerun",
+      "up6_id": "chr_0013_aglina",
+      "version_num": "1"
     },
     "rerun_chr_yvonne": {
       "pool_gacha_type": "char",
@@ -244,6 +261,33 @@
       "pool_name": "細枝申領",
       "pool_type": "rerun",
       "up6_id": "wpn_pistol_0011",
+      "version_num": "1"
+    },
+    "weaponbox_1_7_1": {
+      "pool_gacha_type": "weapon",
+      "pool_id": "weaponbox_1_7_1",
+      "pool_name": "恣遊申領",
+      "pool_type": "special",
+      "up6_id": "wpn_lance_0017",
+      "up6_name": "甜美交易",
+      "version_num": "0"
+    },
+    "rerun_chr_wulfa": {
+      "pool_gacha_type": "char",
+      "pool_id": "rerun_chr_wulfa",
+      "pool_name": "緋紅瑰寶",
+      "pool_type": "rerun",
+      "up6_id": "chr_0028_wulfa",
+      "up6_name": "洛西",
+      "version_num": "1"
+    },
+    "rerun_wpn_wulfa": {
+      "pool_gacha_type": "weapon",
+      "pool_id": "rerun_wpn_wulfa",
+      "pool_name": "赤獠申領",
+      "pool_type": "E_WeaponGachaPoolType_Rerun",
+      "up6_id": "wpn_sword_0022",
+      "up6_name": "狼之緋",
       "version_num": "1"
     }
   },

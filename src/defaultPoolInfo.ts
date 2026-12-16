@@ -102,6 +102,22 @@ export const DEFAULT_POOL_INFO: Record<string, PoolInfoEntry> = {
     up6_id: "chr_0037_minghe",
     version_num: "0",
   },
+  special_1_7_1: {
+    pool_gacha_type: "char",
+    pool_id: "special_1_7_1",
+    pool_name: "鍛砧、行囊與蜜糖",
+    pool_type: "special",
+    up6_id: "chr_0040_sweetpie",
+    version_num: "0",
+  },
+  rerun_chr_aglina: {
+    pool_gacha_type: "char",
+    pool_id: "rerun_chr_aglina",
+    pool_name: "致每一個飄遊之願",
+    pool_type: "rerun",
+    up6_id: "chr_0013_aglina",
+    version_num: "1",
+  },
   rerun_chr_yvonne: {
     pool_gacha_type: "char",
     pool_id: "rerun_chr_yvonne",
