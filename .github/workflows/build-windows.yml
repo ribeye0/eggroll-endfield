@@ -43,6 +43,9 @@ jobs:
       - name: Run unit tests
         run: pnpm test
 
+      - name: Test Rust backend and Windows updater
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml --lib
+
       - name: Build Tauri Windows binary
         run: pnpm tauri build
 
