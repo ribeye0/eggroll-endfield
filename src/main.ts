@@ -42,6 +42,7 @@ import {
   exportJsonToFile,
   installAppUpdate,
   loadAppStore,
+  mergeImportedAccount,
   openOfficialLoginWindow,
   queryAccountFromToken,
   refreshU8TokenFromLoginToken,
@@ -1122,7 +1123,8 @@ async function runSyncWithInput(rawInput: string, fallbackProv: Provider, fallba
     const parsed = { u8Token: rawInput.trim(), provider: fallbackProv, serverId: fallbackSid };
     const acc = await queryAccountFromToken(parsed, locale);
     const idx = state.store.accounts.findIndex((a) => a.key === acc.key);
-    if (idx >= 0) state.store.accounts[idx] = acc;
+    // A role lookup returns a U8 token but never the original login token.
+    if (idx >= 0) state.store.accounts[idx] = { ...state.store.accounts[idx], ...acc };
     else state.store.accounts.push(acc);
     state.store.activeAccountKey = acc.key;
 
@@ -1499,11 +1501,7 @@ function bindEvents(): void {
       if (isAkegfDocument(parsed)) {
         const bundles = importFromAkegf(parsed, state.store.locale || "zh-TW");
         for (const { account, records } of bundles) {
-          const idx = state.store.accounts.findIndex((a) => a.key === account.key);
-          if (idx >= 0) state.store.accounts[idx] = { ...state.store.accounts[idx], ...account };
-          else state.store.accounts.push(account);
-          state.store.records[account.key] = records;
-          state.store.activeAccountKey = account.key;
+          mergeImportedAccount(state.store, account, records);
         }
         await saveAppStore(state.store);
         state.tab = "char";
@@ -1511,11 +1509,7 @@ function bindEvents(): void {
         setStatus(tr.statusImportAkegfOk(parsed.info.version, bundles.length));
       } else if (parsed?.account?.key && parsed?.records) {
         const acc = parsed.account as AccountInfo;
-        const idx = state.store.accounts.findIndex((a) => a.key === acc.key);
-        if (idx >= 0) state.store.accounts[idx] = acc;
-        else state.store.accounts.push(acc);
-        state.store.activeAccountKey = acc.key;
-        state.store.records[acc.key] = parsed.records;
+        mergeImportedAccount(state.store, acc, parsed.records);
         if (parsed.poolInfo) {
           state.store.poolInfo = { ...state.store.poolInfo, ...parsed.poolInfo };
         }

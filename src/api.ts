@@ -72,25 +72,63 @@ export interface LogDetectionResult {
   path: string;
 }
 
-function mergeAccountRecords(
-  base: AccountRecords,
-  incoming: AccountRecords,
-): AccountRecords {
-  const char: Record<string, CharRecord[]> = { ...(base.char || {}) };
-  for (const [k, list] of Object.entries(incoming.char || {})) {
-    char[k] = mergeRecordsBySeqId(char[k] || [], list || []).merged;
+function mergePools<T extends CharRecord | WeaponRecord>(
+  base: Record<string, T[]>,
+  incoming: Record<string, T[]>,
+): Record<string, T[]> {
+  const result = { ...base };
+  // AKEGF seq_id is scoped to record_type, even if a backup classified a pool differently.
+  const owner = new Map<string, string>();
+  for (const [key, list] of Object.entries(base)) {
+    for (const item of list) if (item.seqId) owner.set(String(item.seqId), key);
   }
-  const weapon: Record<string, WeaponRecord[]> = { ...(base.weapon || {}) };
-  for (const [k, list] of Object.entries(incoming.weapon || {})) {
-    weapon[k] = mergeRecordsBySeqId(weapon[k] || [], list || []).merged;
+  for (const [key, list] of Object.entries(incoming)) {
+    const additions = list.filter(item => {
+      if (!item.seqId) return true;
+      const id = String(item.seqId);
+      if (!owner.has(id)) owner.set(id, key);
+      return owner.get(id) === key;
+    });
+    if (additions.length) result[key] = mergeRecordsBySeqId(result[key] || [], additions).merged;
   }
+  return result;
+}
+
+function mergeAccountRecords(base: AccountRecords, incoming: AccountRecords): AccountRecords {
   return {
-    char,
-    weapon,
-    charRerunCounts: { ...(base.charRerunCounts || {}), ...(incoming.charRerunCounts || {}) },
-    weaponRerunCounts: { ...(base.weaponRerunCounts || {}), ...(incoming.weaponRerunCounts || {}) },
-    lastSyncAt: incoming.lastSyncAt || base.lastSyncAt,
+    char: mergePools(base.char || {}, incoming.char || {}),
+    weapon: mergePools(base.weapon || {}, incoming.weapon || {}),
+    // Backups can be older than the last successful sync.
+    charRerunCounts: { ...incoming.charRerunCounts, ...base.charRerunCounts },
+    weaponRerunCounts: { ...incoming.weaponRerunCounts, ...base.weaponRerunCounts },
+    lastSyncAt: base.lastSyncAt || incoming.lastSyncAt,
   };
+}
+
+function canonicalAccount(acc: AccountInfo): AccountInfo {
+  const region = acc.provider === "hypergryph" ? "cn" : "global";
+  const serverId = acc.serverId || (region === "cn" ? "1" : "2");
+  const roleId = acc.roleId || acc.uid;
+  return { ...acc, serverId, roleId, key: `${region}_${serverId}_${roleId}` };
+}
+
+export function mergeImportedAccount(store: AppStore, account: AccountInfo, records: AccountRecords): void {
+  const imported = canonicalAccount(account);
+  const key = imported.key;
+  const local = store.accounts.find(a => a.key === key);
+  const existing = store.records[key] || { char: {}, weapon: {} };
+  const merged = mergeAccountRecords(existing, records);
+  if (local) {
+    // AKEGF uses the role ID as a placeholder when account_uid is absent.
+    if (!local.uid || local.uid === local.roleId) local.uid = imported.uid || local.roleId;
+    if (!local.nickName || local.nickName === local.roleId) local.nickName = imported.nickName || local.roleId;
+    local.loginToken ||= imported.loginToken;
+    local.u8Token ||= imported.u8Token;
+  } else {
+    store.accounts.push(imported);
+  }
+  store.records[key] = merged;
+  store.activeAccountKey = key;
 }
 
 function normalizeAndMergeStoreAccounts(store: AppStore): AppStore {
@@ -99,20 +137,16 @@ function normalizeAndMergeStoreAccounts(store: AppStore): AppStore {
   const oldKeyToNewKey = new Map<string, string>();
 
   for (const acc of store.accounts) {
-    const region = acc.provider === "hypergryph" ? "cn" : "global";
-    const sid = acc.serverId || (region === "cn" ? "1" : "2");
-    const rid = acc.roleId || acc.uid;
-    const canonicalKey = `${region}_${sid}_${rid}`;
+    const canonical = canonicalAccount(acc);
+    const { key: canonicalKey, roleId: rid } = canonical;
     oldKeyToNewKey.set(acc.key, canonicalKey);
 
     const existing = byRoleKey.get(canonicalKey);
     const normalized: AccountInfo = {
       ...existing,
-      ...acc,
-      key: canonicalKey,
-      roleId: rid,
-      serverId: sid,
+      ...canonical,
       u8Token: acc.u8Token || existing?.u8Token,
+      loginToken: acc.loginToken || existing?.loginToken,
       nickName:
         acc.nickName && acc.nickName !== rid
           ? acc.nickName
@@ -162,6 +196,7 @@ export async function loadAppStore(): Promise<AppStore> {
           accounts: Array.isArray(data.accounts) ? data.accounts : [],
           activeAccountKey: data.activeAccountKey,
           records: data.records || {},
+          remoteCatalog: data.remoteCatalog,
           poolInfo: { ...DEFAULT_POOL_INFO, ...(data.poolInfo || {}) },
           theme: data.theme === "light" ? "light" : "dark",
           locale: data.locale || "zh-TW",
@@ -440,25 +475,51 @@ export async function queryAccountFromToken(
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-function mergeRecordsBySeqId<T extends { seqId: string }>(
+function drawFingerprint(item: CharRecord | WeaponRecord): string {
+  const id = "charId" in item ? item.charId || item.charName : item.weaponId || item.weaponName;
+  return JSON.stringify([item.poolId, item.gachaTs, item.kind || "draw", id, "isFree" in item && item.isFree]);
+}
+
+function mergeRecordsBySeqId<T extends CharRecord | WeaponRecord>(
   existing: T[],
   incoming: T[],
 ): { merged: T[]; added: number } {
-  const map = new Map<string, T>();
-  for (const item of existing) {
-    if (item?.seqId) map.set(String(item.seqId), item);
+  const merged = existing.slice();
+  const seen = new Set(existing.map(item => String(item.seqId || "")));
+  // Match individual occurrences, since a ten-pull can contain several identical
+  // draws at the same timestamp. Reserve exact sequence matches first.
+  const anonymous = new Map<string, number[]>();
+  const identified = new Map<string, number[]>();
+  if (seen.has("") || incoming.some(item => !item.seqId)) {
+    const incomingIds = new Set(incoming.map(item => String(item.seqId || "")));
+    existing.forEach((item, index) => {
+      if (item.seqId && incomingIds.has(String(item.seqId))) return;
+      const candidates = item.seqId ? identified : anonymous;
+      const key = drawFingerprint(item);
+      if (!candidates.has(key)) candidates.set(key, []);
+      candidates.get(key)!.push(index);
+    });
   }
-  let added = 0;
   for (const item of incoming) {
-    const id = String(item?.seqId || "");
-    if (!id) continue;
-    if (!map.has(id)) added++;
-    map.set(id, item);
+    const id = String(item.seqId || "");
+    if (id && seen.has(id)) continue;
+    if (id) seen.add(id);
+    if (anonymous.size || (!id && identified.size)) {
+      const key = drawFingerprint(item);
+      // Leave unnumbered candidates available for later rows with new IDs.
+      const match = (id ? undefined : identified.get(key)?.pop()) ?? anonymous.get(key)?.pop();
+      if (match !== undefined) {
+        if (id) merged[match] = item;
+        continue;
+      }
+    }
+    merged.push(item);
   }
-  const merged = Array.from(map.values()).sort((a, b) =>
-    compareSeqId(String(b.seqId), String(a.seqId)),
-  );
-  return { merged, added };
+  merged.sort((a, b) => {
+    if (a.seqId && b.seqId) return compareSeqId(String(b.seqId), String(a.seqId));
+    return Number(b.gachaTs) - Number(a.gachaTs);
+  });
+  return { merged, added: merged.length - existing.length };
 }
 
 function getLatestSeqId(records: Record<string, Array<{ seqId: string }>>): string {

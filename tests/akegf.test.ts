@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import pkg from "../package.json";
 import { exportAccountToAkegf, importFromAkegf, isAkegfDocument } from "../src/akegf";
 import { DEMO_ACCOUNT, DEMO_RECORDS } from "../src/demoData";
 
@@ -6,6 +7,7 @@ describe("AKEGF v0.4 format", () => {
   it("exports account records strictly matching AKEGF v0.4 rules", () => {
     const doc = exportAccountToAkegf(DEMO_ACCOUNT, DEMO_RECORDS);
     expect(doc.info.version).toBe("v0.4");
+    expect(doc.info.export_app_version).toBe(pkg.version);
     expect(doc.info.export_timestamp).toBeGreaterThanOrEqual(1_000_000_000_000);
     expect(doc.endfield.length).toBe(1);
 

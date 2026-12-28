@@ -1,3 +1,4 @@
+import pkg from "../package.json";
 import type {
   AccountInfo,
   AccountRecords,
@@ -97,7 +98,7 @@ function resolveCharPoolKey(poolType?: string, poolId?: string): string {
 export function exportAccountToAkegf(
   account: AccountInfo,
   records: AccountRecords,
-  appVersion = "0.1.0",
+  appVersion = pkg.version,
 ): AkegfDocument {
   const region: "cn" | "global" = account.provider === "hypergryph" ? "cn" : "global";
   const serverId = nonEmptyText(account.serverId) || (region === "cn" ? "1" : "2");
