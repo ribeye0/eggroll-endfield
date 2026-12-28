@@ -11,10 +11,14 @@ use std::collections::HashMap;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+#[cfg(target_os = "linux")]
 use std::process::Command;
 use std::thread;
 use std::time::Duration;
 use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+
+#[cfg(windows)]
+mod windows_update;
 
 const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 const GITHUB_RELEASES_LATEST_URL: &str =
@@ -442,40 +446,13 @@ fn install_app_update(app: tauri::AppHandle, downloaded_path: String) -> Result<
         return Err("找不到已下載的更新檔案，請重新下載".to_string());
     }
 
-    #[cfg(target_os = "windows")]
+    #[cfg(windows)]
     {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x08000000;
-
-        let name = src
-            .file_name()
-            .and_then(|s| s.to_str())
-            .unwrap_or("")
-            .to_ascii_lowercase();
-
-        if name.contains("setup") {
-            Command::new("cmd")
-                .args(["/C", "start", "", &downloaded_path])
-                .creation_flags(CREATE_NO_WINDOW)
-                .spawn()
-                .map_err(|e| format!("啟動安裝程式失敗: {e}"))?;
-        } else {
-            let current_exe =
-                std::env::current_exe().map_err(|e| format!("無法取得目前執行檔路徑: {e}"))?;
-            let dst = current_exe.to_string_lossy().to_string();
-            let script = format!(
-                "ping 127.0.0.1 -n 2 > nul & move /Y \"{}\" \"{}\" & start \"\" \"{}\"",
-                downloaded_path.replace('"', ""),
-                dst.replace('"', ""),
-                dst.replace('"', "")
-            );
-            Command::new("cmd")
-                .args(["/C", &script])
-                .creation_flags(CREATE_NO_WINDOW)
-                .spawn()
-                .map_err(|e| format!("啟動更新程序失敗: {e}"))?;
+        let updates = get_store_dir(&app)?.join("updates");
+        if src.parent() != Some(updates.as_path()) {
+            return Err("更新檔案不在 EggRoll 更新目錄內，請重新下載".into());
         }
-
+        windows_update::install(src)?;
         app.exit(0);
         return Ok(());
     }
@@ -990,6 +967,9 @@ async fn open_login_window(app: tauri::AppHandle, provider: Option<String>) -> R
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(windows)]
+    windows_update::finish_restart();
+
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             open_login_window,
